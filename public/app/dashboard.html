@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Dashboard — D2D Business Connect</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .panel{border:1px solid #dde3ea;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+    label{display:block;margin:.5rem 0 .2rem;font-weight:600}
+    input,select,textarea{width:100%;max-width:560px;padding:.5rem;border:1px solid #c8d0d9;border-radius:6px;font:inherit;box-sizing:border-box}
+    textarea{min-height:80px}
+    pre{white-space:pre-wrap;background:#f4f6f8;border-radius:8px;padding:.75rem;font-size:.8rem;max-height:260px;overflow:auto}
+    table{width:100%;border-collapse:collapse;font-size:.9rem} td,th{border-bottom:1px solid #e5e9ee;padding:.4rem;text-align:left;vertical-align:top}
+    .hidden{display:none} .row{display:flex;gap:1rem;flex-wrap:wrap}
+    .row > div{flex:1 1 140px;min-width:120px}
+    .hint{color:#5a6570;font-size:.9rem;margin:.35rem 0 .75rem;max-width:40rem}
+    .msg{margin:.5rem 0;padding:.65rem .8rem;border-radius:8px;font-size:.95rem;max-width:40rem}
+    .msg.ok{background:#e8f6ec;border:1px solid #b7e0c2;color:#1a5c2e}
+    .msg.err{background:#fdecea;border:1px solid #f0c2bc;color:#8a1f14}
+    .msg.info{background:#eef4fb;border:1px solid #c5d7ee;color:#1e3a5f}
+    .status{display:inline-block;padding:.15rem .45rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#eef1f4}
+    .status.added,.status.code_requested{background:#fff4d6}
+    .status.verified{background:#dcecff}
+    .status.registered{background:#d8f5e2}
+    .status.error{background:#fde0dc}
+    .cust-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.35rem}
+    .cust-actions .btn{padding:.35rem .7rem;font-size:.85rem}
+    .steps{counter-reset:step;margin:0 0 1rem;padding:0;list-style:none;max-width:40rem}
+    .steps li{margin:.4rem 0;padding-left:1.8rem;position:relative;font-size:.92rem;color:#3a4450}
+    .steps li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:0;width:1.35rem;height:1.35rem;border-radius:50%;background:#1a73e8;color:#fff;font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+    @media (max-width:560px){
+      .panel{padding:.85rem 1rem}
+      input,select,textarea{max-width:100%}
+      table{display:block;overflow-x:auto}
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header"><div class="wrap nav">
+    <a class="brand" href="/app/"><span class="mark" aria-hidden="true">D2D</span><span>D2D Business Connect — Dashboard</span></a>
+    <ul class="nav-links"><li><a href="/app/">Overview</a></li><li><a href="/app/signup.html">Connect WhatsApp</a></li><li><a href="#" id="logout">Sign out</a></li></ul>
+  </div></header>
+  <main class="wrap">
+    <section id="login" class="panel">
+      <h2>Operator sign in</h2>
+      <label for="pw">Dashboard password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <p><button class="btn" id="login-btn" type="button">Sign in</button> <span id="login-msg"></span></p>
+    </section>
+
+    <div id="app" class="hidden">
+      <section class="panel">
+        <h2>Account</h2>
+        <label for="account">Send as</label>
+        <select id="account"></select>
+        <p class="small" id="acct-info"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Add a customer number</h2>
+        <p class="hint">For customers who are not tech-savvy. The number is registered under <strong>D2D’s</strong> WhatsApp account. The customer only reads you a 6-digit code from a text or phone call — no Facebook login.</p>
+        <ol class="steps">
+          <li>Type their business name and number, then Add number.</li>
+          <li>Send them a code (text or voice call).</li>
+          <li>Type the code they read to you.</li>
+          <li>Finish registration — then pick them in “Send as”.</li>
+        </ol>
+        <p class="hint"><strong>Before you start:</strong> the number must not still be logged into the WhatsApp or WhatsApp Business app on a phone (delete the account there first, or use a new number). Display name should be their real business name — no emojis, website addresses, or slogans.</p>
+        <p class="hint" id="cust-prereq"></p>
+
+        <div class="row">
+          <div>
+            <label for="cust-name">Customer business name (display name)</label>
+            <input id="cust-name" placeholder="e.g. Fresh Produce Laurel" autocomplete="organization">
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex:0 1 110px;min-width:90px">
+            <label for="cust-cc">Country</label>
+            <input id="cust-cc" value="1" inputmode="numeric" maxlength="4">
+          </div>
+          <div>
+            <label for="cust-phone">Phone number (no + or country code)</label>
+            <input id="cust-phone" placeholder="4435551234" inputmode="tel" autocomplete="tel-national">
+          </div>
+        </div>
+        <p><button class="btn" id="cust-add-btn" type="button">1. Add number</button></p>
+        <div id="cust-msg" class="msg hidden" role="status"></div>
+
+        <h3 style="margin-top:1.25rem;font-size:1.05rem">Your customer numbers</h3>
+        <p><button class="btn secondary" id="cust-refresh" type="button">Refresh list</button></p>
+        <div id="cust-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Send a WhatsApp message</h2>
+        <label for="to">Recipient WhatsApp number (with country code)</label>
+        <input id="to" placeholder="e.g. 14439460879">
+        <label for="mtype">Message type</label>
+        <select id="mtype"><option value="text">Text (inside 24-hour service window)</option><option value="template">Approved template</option></select>
+        <div id="text-fields"><label for="text">Message</label><textarea id="text">Hello from D2D Business Connect!</textarea></div>
+        <div id="tpl-fields" class="hidden row">
+          <div><label for="tname">Template name</label><input id="tname" value="hello_world"></div>
+          <div><label for="tlang">Language</label><input id="tlang" value="en_US"></div>
+        </div>
+        <p><button class="btn" id="send-btn" type="button">Send message</button></p>
+        <pre id="send-out"></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Create a message template</h2>
+        <div class="row">
+          <div><label for="ct-name">Template name (lowercase, underscores)</label><input id="ct-name" value="d2d_order_update"></div>
+          <div><label for="ct-cat">Category</label><select id="ct-cat"><option>UTILITY</option><option>MARKETING</option></select></div>
+          <div><label for="ct-lang">Language</label><input id="ct-lang" value="en_US"></div>
+        </div>
+        <label for="ct-body">Body text</label>
+        <textarea id="ct-body">Hello! This is D2D International. Your order has been received and is being processed. Reply to this message if you have any questions.</textarea>
+        <p><button class="btn" id="ct-btn" type="button">Submit template for review</button> <button class="btn secondary" id="lt-btn" type="button">List templates</button></p>
+        <pre id="ct-out"></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Received messages and delivery statuses</h2>
+        <p><button class="btn secondary" id="ev-btn" type="button">Refresh</button> <label style="display:inline"><input type="checkbox" id="auto" checked style="width:auto"> Auto-refresh every 5s</label></p>
+        <table><thead><tr><th>Received</th><th>Kind</th><th>From / To</th><th>Content / Status</th></tr></thead><tbody id="events"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>Register a business phone number (Cloud API)</h2>
+        <p class="hint">For Embedded Signup clients (their own WhatsApp account). For D2D-owned customer numbers, use <strong>Add a customer number</strong> above — it handles the PIN automatically.</p>
+        <label for="pin">6-digit two-step verification PIN</label>
+        <input id="pin" inputmode="numeric" maxlength="6">
+        <p><button class="btn secondary" id="reg-btn" type="button">Register number for selected account</button></p>
+        <pre id="reg-out"></pre>
+      </section>
+    </div>
+  </main>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    let pw = sessionStorage.getItem("d2d_pw") || "";
+    let customersCache = [];
+
+    const api = async (path, opts = {}) => {
+      const r = await fetch("/api/app/" + path, {
+        ...opts,
+        headers: {
+          "content-type": "application/json",
+          "x-dashboard-password": pw,
+          ...(opts.headers || {}),
+        },
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401) {
+        showLogin("Session expired or wrong password.");
+        throw new Error("unauthorized");
+      }
+      data._http = r.status;
+      return data;
+    };
+
+    const showLogin = (msg) => {
+      $("login").classList.remove("hidden");
+      $("app").classList.add("hidden");
+      $("login-msg").textContent = msg || "";
+    };
+    const esc = (s) =>
+      String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    function showCustMsg(text, kind) {
+      const el = $("cust-msg");
+      if (!text) {
+        el.className = "msg hidden";
+        el.textContent = "";
+        return;
+      }
+      el.className = "msg " + (kind || "info");
+      el.textContent = text;
+    }
+
+    function statusLabel(s) {
+      const map = {
+        added: "Added — send code",
+        code_requested: "Code sent — enter it",
+        verified: "Verified — finish register",
+        registered: "Ready to send",
+        error: "Needs attention",
+      };
+      return map[s] || s || "?";
+    }
+
+    function renderCustomers(list) {
+      customersCache = list || [];
+      const box = $("cust-list");
+      if (!customersCache.length) {
+        box.innerHTML = "<p class=\"hint\">No customer numbers yet.</p>";
+        return;
+      }
+      box.innerHTML = customersCache
+        .map((c) => {
+          const st = c.status || "added";
+          const actions = [];
+          if (st === "added" || st === "code_requested" || st === "error") {
+            actions.push(
+              '<button type="button" class="btn secondary" data-act="sms" data-key="' +
+                esc(c.key) +
+                '">2. Text code</button>',
+            );
+            actions.push(
+              '<button type="button" class="btn secondary" data-act="voice" data-key="' +
+                esc(c.key) +
+                '">2. Call with code</button>',
+            );
+          }
+          if (st === "code_requested" || st === "added" || st === "error") {
+            actions.push(
+              '<button type="button" class="btn" data-act="verify" data-key="' +
+                esc(c.key) +
+                '">3. Enter code</button>',
+            );
+          }
+          if (st === "verified" || st === "registered") {
+            actions.push(
+              '<button type="button" class="btn" data-act="register" data-key="' +
+                esc(c.key) +
+                '">' +
+                (st === "registered" ? "Re-register" : "4. Finish registration") +
+                "</button>",
+            );
+          }
+          if (st === "registered") {
+            actions.push(
+              '<button type="button" class="btn secondary" data-act="use" data-key="' +
+                esc(c.key) +
+                '">Use to send</button>',
+            );
+          }
+          return (
+            '<div class="panel" style="margin:.6rem 0;padding:.75rem 1rem">' +
+            "<div><strong>" +
+            esc(c.business_name) +
+            '</strong> <span class="status ' +
+            esc(st) +
+            '">' +
+            esc(statusLabel(st)) +
+            "</span></div>" +
+            '<div class="hint" style="margin:.25rem 0">+' +
+            esc(c.e164 || c.cc + c.phone_number) +
+            (c.phone_number_id ? " · ID " + esc(c.phone_number_id) : "") +
+            "</div>" +
+            (c.last_error
+              ? '<div class="msg err" style="margin:.4rem 0">' + esc(c.last_error) + "</div>"
+              : "") +
+            '<div class="cust-actions">' +
+            actions.join("") +
+            "</div></div>"
+          );
+        })
+        .join("");
+    }
+
+    async function loadCustomers() {
+      const r = await api("customers");
+      if (r.error && !r.customers) {
+        showCustMsg(r.error, "err");
+        return;
+      }
+      renderCustomers(r.customers || []);
+      const waba = r.waba_id || "";
+      const isTestHint =
+        waba === "1123397013908551"
+          ? "Current WhatsApp account ID " +
+            waba +
+            " is Meta’s auto-created test account. Real customer numbers usually need a production WhatsApp account (add a real D2D business number in WhatsApp Manager / API Setup first). Unverified businesses are capped at about 2 registered numbers."
+          : "WhatsApp account " +
+            (waba || "(not set)") +
+            ". Unverified businesses are capped at about 2 registered numbers; verification raises the cap to 20.";
+      $("cust-prereq").textContent = isTestHint;
+    }
+
+    async function loadAccounts() {
+      const a = await api("accounts");
+      const sel = $("account");
+      const prev = sel.value;
+      sel.innerHTML = "";
+      const d = a.default || {};
+      sel.add(
+        new Option(
+          "D2D (default) — phone ID " + (d.phone_number_id || "not set"),
+          "default",
+        ),
+      );
+      for (const c of a.customers || []) {
+        if (c.status === "registered" && c.phone_number_id) {
+          sel.add(
+            new Option(
+              "Customer: " +
+                (c.business_name || "Business") +
+                " (+" +
+                (c.e164 || "?") +
+                ")",
+              "customer:" + c.key,
+            ),
+          );
+        }
+      }
+      for (const t of a.tenants || []) {
+        sel.add(
+          new Option(
+            "Client WABA " + t.waba_id + " — phone ID " + (t.phone_number_id || "?"),
+            t.key,
+          ),
+        );
+      }
+      if (prev) {
+        for (const o of sel.options) {
+          if (o.value === prev) {
+            sel.value = prev;
+            break;
+          }
+        }
+      }
+      $("acct-info").textContent = d.has_token
+        ? "Default account token configured. Registered customer numbers appear in this list."
+        : "Default WHATSAPP_TOKEN not configured yet.";
+      customersCache = a.customers || customersCache;
+      renderCustomers(customersCache);
+      const waba = d.waba_id || "";
+      $("cust-prereq").textContent =
+        waba === "1123397013908551"
+          ? "Current WhatsApp account ID " +
+            waba +
+            " is Meta’s auto-created test account. Real customer numbers usually need a production WhatsApp account (add a real D2D business number in WhatsApp Manager / API Setup first). Unverified businesses are capped at about 2 registered numbers."
+          : "WhatsApp account " +
+            (waba || "(not set)") +
+            ". Unverified businesses are capped at about 2 registered numbers; verification raises the cap to 20.";
+    }
+
+    async function loadEvents() {
+      const r = await api("events?limit=50");
+      $("events").innerHTML =
+        (r.events || [])
+          .flatMap((e) =>
+            (e.records || []).map(
+              (x) =>
+                "<tr><td>" +
+                esc(e.received_at) +
+                "</td><td>" +
+                esc(x.kind) +
+                "</td><td>" +
+                esc(
+                  x.kind === "message"
+                    ? (x.name ? x.name + " " : "") + "+" + x.from
+                    : x.recipient
+                      ? "+" + x.recipient
+                      : x.field,
+                ) +
+                "</td><td>" +
+                esc(
+                  x.kind === "message"
+                    ? (x.text ?? "[" + x.type + "]")
+                    : x.kind === "status"
+                      ? x.status
+                      : JSON.stringify(x.value).slice(0, 200),
+                ) +
+                "</td></tr>",
+            ),
+          )
+          .join("") || "<tr><td colspan=4>No webhook events yet.</td></tr>";
+    }
+
+    async function start() {
+      const p = await fetch("/api/app/ping", {
+        headers: { "x-dashboard-password": pw },
+      });
+      if (p.status !== 200) return showLogin(pw ? "Wrong password." : "");
+      sessionStorage.setItem("d2d_pw", pw);
+      $("login").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      await loadAccounts();
+      await loadEvents();
+    }
+
+    $("login-btn").onclick = () => {
+      pw = $("pw").value;
+      start();
+    };
+    $("pw").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("login-btn").click();
+    });
+    $("logout").onclick = (e) => {
+      e.preventDefault();
+      sessionStorage.removeItem("d2d_pw");
+      pw = "";
+      showLogin("Signed out.");
+    };
+    $("mtype").onchange = () => {
+      const t = $("mtype").value === "template";
+      $("tpl-fields").classList.toggle("hidden", !t);
+      $("text-fields").classList.toggle("hidden", t);
+    };
+    $("send-btn").onclick = async () => {
+      $("send-out").textContent = "Sending…";
+      const r = await api("send", {
+        method: "POST",
+        body: JSON.stringify({
+          account: $("account").value,
+          to: $("to").value,
+          type: $("mtype").value,
+          text: $("text").value,
+          template_name: $("tname").value,
+          language: $("tlang").value,
+        }),
+      });
+      $("send-out").textContent = JSON.stringify(r, null, 2);
+    };
+    $("ct-btn").onclick = async () => {
+      $("ct-out").textContent = "Submitting…";
+      const r = await api("templates", {
+        method: "POST",
+        body: JSON.stringify({
+          account: $("account").value,
+          name: $("ct-name").value,
+          category: $("ct-cat").value,
+          language: $("ct-lang").value,
+          body_text: $("ct-body").value,
+        }),
+      });
+      $("ct-out").textContent = JSON.stringify(r, null, 2);
+    };
+    $("lt-btn").onclick = async () => {
+      $("ct-out").textContent = "Loading…";
+      $("ct-out").textContent = JSON.stringify(
+        await api("templates?account=" + encodeURIComponent($("account").value)),
+        null,
+        2,
+      );
+    };
+    $("reg-btn").onclick = async () => {
+      $("reg-out").textContent = "Registering…";
+      $("reg-out").textContent = JSON.stringify(
+        await api("register", {
+          method: "POST",
+          body: JSON.stringify({ account: $("account").value, pin: $("pin").value }),
+        }),
+        null,
+        2,
+      );
+    };
+    $("ev-btn").onclick = loadEvents;
+    $("cust-refresh").onclick = () => loadCustomers().catch(() => {});
+
+    $("cust-add-btn").onclick = async () => {
+      showCustMsg("Adding number…", "info");
+      const r = await api("customers", {
+        method: "POST",
+        body: JSON.stringify({
+          business_name: $("cust-name").value,
+          cc: $("cust-cc").value,
+          phone_number: $("cust-phone").value,
+        }),
+      });
+      if (r.error) {
+        showCustMsg(r.error, "err");
+        if (r.customer) await loadAccounts();
+        return;
+      }
+      showCustMsg(
+        "Number added for " +
+          (r.customer?.business_name || "customer") +
+          ". Next: send them a code (text or call).",
+        "ok",
+      );
+      $("cust-phone").value = "";
+      await loadAccounts();
+    };
+
+    $("cust-list").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const key = btn.getAttribute("data-key");
+      const act = btn.getAttribute("data-act");
+      try {
+        if (act === "sms" || act === "voice") {
+          showCustMsg(
+            act === "sms" ? "Asking Meta to text the code…" : "Asking Meta to call with the code…",
+            "info",
+          );
+          const r = await api("customers/request-code", {
+            method: "POST",
+            body: JSON.stringify({
+              key,
+              code_method: act === "sms" ? "SMS" : "VOICE",
+            }),
+          });
+          if (r.error) showCustMsg(r.error, "err");
+          else showCustMsg(r.message || "Code requested.", "ok");
+          await loadAccounts();
+        } else if (act === "verify") {
+          const code = prompt("Enter the 6-digit code the customer read to you:");
+          if (!code) return;
+          showCustMsg("Checking code…", "info");
+          const r = await api("customers/verify-code", {
+            method: "POST",
+            body: JSON.stringify({ key, code }),
+          });
+          if (r.error) showCustMsg(r.error, "err");
+          else showCustMsg("Code accepted. Click Finish registration.", "ok");
+          await loadAccounts();
+        } else if (act === "register") {
+          showCustMsg("Registering number for Cloud API…", "info");
+          const r = await api("customers/register", {
+            method: "POST",
+            body: JSON.stringify({ key }),
+          });
+          if (r.error) showCustMsg(r.error, "err");
+          else showCustMsg(r.message || "Registered. You can send as this customer.", "ok");
+          await loadAccounts();
+        } else if (act === "use") {
+          $("account").value = "customer:" + key;
+          showCustMsg("Selected this customer in Send as. Scroll to Send a WhatsApp message.", "ok");
+          $("account").scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      } catch (err) {
+        if (err.message !== "unauthorized") showCustMsg("Request failed. Try again.", "err");
+      }
+    });
+
+    setInterval(() => {
+      if ($("auto").checked && !$("app").classList.contains("hidden"))
+        loadEvents().catch(() => {});
+    }, 5000);
+    start();
+  })();
+  </script>
+</body>
+</html>

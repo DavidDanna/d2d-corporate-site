@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Connect WhatsApp — D2D Business Connect</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>.status{white-space:pre-wrap;background:#f4f6f8;border-radius:8px;padding:1rem;font-family:monospace;font-size:.85rem;min-height:3rem}</style>
+</head>
+<body>
+  <header class="site-header"><div class="wrap nav">
+    <a class="brand" href="/app/"><span class="mark" aria-hidden="true">D2D</span><span>D2D Business Connect</span></a>
+    <ul class="nav-links"><li><a href="/app/">Overview</a></li><li><a href="/app/dashboard.html">Dashboard</a></li><li><a href="/privacy.html">Privacy</a></li></ul>
+  </div></header>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Connect your WhatsApp Business account</h1>
+      <p class="lead">Sign in with Facebook to share your WhatsApp Business account and phone number with D2D Business Connect. You can remove access at any time in Meta Business Settings.</p>
+      <div class="actions">
+        <button id="es-btn" class="btn" type="button" disabled>Loading…</button>
+      </div>
+      <p id="cfg-note" class="small"></p>
+    </section>
+    <section class="section">
+      <h2>Status</h2>
+      <div id="status" class="status">Waiting to start.</div>
+    </section>
+  </main>
+  <script>
+  (async function () {
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("es-btn");
+    const log = (m) => { statusEl.textContent = m; };
+    const cfg = await fetch("/api/app/public-config").then(r => r.json()).catch(() => ({}));
+    if (!cfg.configured) {
+      btn.textContent = "Signup not configured yet";
+      document.getElementById("cfg-note").textContent = "META_APP_ID and FB_CONFIG_ID must be set on the server before Embedded Signup can run.";
+      return;
+    }
+    let session = {};
+    window.addEventListener("message", (event) => {
+      if (!String(event.origin).endsWith("facebook.com")) return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "WA_EMBEDDED_SIGNUP") {
+          if (data.data) session = { ...session, ...data.data };
+          fetch("/api/app/es-session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+          if (data.event === "CANCEL") log("Signup was closed at step: " + (data.data?.current_step || "unknown"));
+          else if (data.event === "ERROR") log("Signup reported an error: " + (data.data?.error_message || "") + " (session " + (data.data?.session_id || "") + ")");
+          else log("Signup finished (" + data.event + "). WABA " + (session.waba_id || "?") + ", phone number ID " + (session.phone_number_id || "?") + ". Finishing connection…");
+        }
+      } catch (e) { /* non-JSON message, ignore */ }
+    });
+    window.fbAsyncInit = function () {
+      FB.init({ appId: cfg.app_id, autoLogAppEvents: true, xfbml: true, version: cfg.graph_version });
+      btn.disabled = false; btn.textContent = "Login with Facebook";
+    };
+    const s = document.createElement("script");
+    s.async = true; s.defer = true; s.crossOrigin = "anonymous";
+    s.src = "https://connect.facebook.net/en_US/sdk.js";
+    document.body.appendChild(s);
+
+    const fbLoginCallback = async (response) => {
+      if (!response.authResponse || !response.authResponse.code) { log("Login was not completed."); return; }
+      const code = response.authResponse.code;
+      // Session info may arrive slightly after the callback.
+      await new Promise(r => setTimeout(r, 1500));
+      const res = await fetch("/api/app/exchange", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, waba_id: session.waba_id, phone_number_id: session.phone_number_id, business_id: session.business_id })
+      }).then(r => r.json()).catch(e => ({ error: String(e) }));
+      if (res.ok) log("Connected. WhatsApp Business account " + res.waba_id + " is linked to D2D Business Connect" + (res.subscribed ? " and subscribed to webhooks." : ". Webhook subscription pending."));
+      else log("Connection failed: " + (res.error || "unknown") + (res.detail ? " — " + res.detail : ""));
+    };
+    btn.addEventListener("click", () => {
+      log("Opening Meta signup…");
+      FB.login(fbLoginCallback, {
+        config_id: cfg.config_id, response_type: "code", override_default_response_type: true,
+        extras: { version: cfg.es_version, setup: {} }
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
